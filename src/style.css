@@ -48,11 +48,17 @@ button:disabled { opacity: .4; cursor: default; }
 .go, .go .sheet { background: var(--go); } .go .me .dot, .go .person { fill: var(--go); } .go .sheet { text-align: center; } .go .say { font-size: 32px; } .go .token { margin-top: 56px; }
 
 /* start page */
-.nav > div { width: min(100% - 40px, 1080px); height: 72px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
+.tour { position: relative; } .crowd { position: sticky; top: 0; display: block; width: 100%; height: 100vh; margin-bottom: -100vh; }
+.nav { position: relative; width: min(100% - 40px, 1080px); height: 72px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; } .logo img { width: 32px; height: 32px; }
-.hero { position: relative; overflow: clip; text-align: center; padding: 32px 20px 72px; }
+.hero { position: relative; text-align: center; padding: 32px 20px 0; }
 .hero .lead { max-width: 54ch; margin: 16px auto 0; color: var(--soft); text-wrap: balance; }
-.stage { position: relative; width: min(100%, 1080px); margin: 48px auto 0; }
+.story { position: relative; height: calc(var(--steps) * 90vh); } .pin { position: sticky; top: 0; height: 100vh; overflow: clip; display: grid; align-items: center; }
+.stage { position: relative; width: min(100% - 40px, 1080px); height: 676px; margin: 0 auto; }
+.says, .sides ul { list-style: none; padding: 0; }
+.says li { position: absolute; left: 0; top: 50%; width: 332px; translate: 0 -50%; } .says p { margin-top: 14px; font-size: 20px; color: #45464d; text-wrap: balance; } .says .big { font-size: 46px; }
+.sides ul { position: absolute; right: 0; top: 50%; width: 332px; translate: 0 -50%; display: grid; gap: 14px; } .sides .poster { width: 232px; padding: 22px 22px 20px; }
+.says li, .sides ul, .cards { opacity: 0; transform: translateY(36px); transition: opacity .3s var(--ease), transform .55s var(--ease); } .says li.on, .sides ul.on, .cards.on { opacity: 1; transform: none; transition-delay: .08s; }
 .handset { position: relative; width: 324px; margin: 0 auto; padding: 11px; border-radius: 60px; background: #08080a;
   box-shadow: inset 0 0 0 1.500px #77777f, inset 0 0 0 4px #26262b, inset 2px 2px 3px 3px rgba(255,255,255,.22), 0 40px 60px -28px rgba(11,11,13,.45), 0 12px 24px -12px rgba(11,11,13,.3); }
 .handset::before, .handset::after { content: ''; position: absolute; width: 3px; background: #3a3a40; border-radius: 2px; } .handset::before { left: -3px; top: 150px; height: 46px; box-shadow: 0 60px 0 #3a3a40, 0 -48px 0 -0px #3a3a40; } .handset::after { right: -3px; top: 176px; height: 78px; }
@@ -60,11 +66,11 @@ button:disabled { opacity: .4; cursor: default; }
 .glass::before { content: ''; position: absolute; z-index: 2; top: 10px; left: 50%; width: 88px; height: 26px; margin-left: -44px; border-radius: 99px; background: #08080a; }
 .glass > .phone { --full: 801px; width: 370px; zoom: .8162; text-align: start; } .glass .sky { padding-top: 60px; } .glass .go .token { margin-top: 40px; }
 .cards { position: absolute; inset: 40px 0 auto; height: 500px; -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
-.cards li { position: absolute; display: flex; align-items: center; gap: 14px; width: 344px; padding: 14px 16px; border-radius: 20px; background: #fff; text-align: start; line-height: 1.4; box-shadow: 0 0 0 1px rgba(11,11,13,.04), 0 10px 24px -12px rgba(11,11,13,.18); opacity: .38; transition: opacity .5s var(--ease), transform .5s var(--ease); }
-.cards li.on { opacity: 1; transform: translateY(-4px); } .cards b, .cards small { display: block; font-size: 16px; font-weight: 600; } .cards small { font-size: 15px; font-weight: 400; color: var(--soft); }
+.cards { list-style: none; padding: 0; }
+.cards li { position: absolute; opacity: .38; } .cards li.on { opacity: 1; }
+.cards li, .sides li:not(.poster) { display: flex; align-items: center; gap: 14px; width: 332px; padding: 14px 16px; border-radius: 20px; background: #fff; text-align: start; line-height: 1.4; box-shadow: 0 0 0 1px rgba(11,11,13,.04), 0 10px 24px -12px rgba(11,11,13,.18); }
+.cards b, .cards small, .sides b, .sides small { display: block; font-size: 16px; font-weight: 600; } .cards small, .sides small { font-size: 15px; font-weight: 400; color: var(--soft); }
 .chip { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; background: var(--sign); font-weight: 700; font-size: 21px; letter-spacing: -.03em; } .chip.green { background: var(--go); } .chip.dark { background: var(--ink); color: #fff; }
-.tabs { position: sticky; z-index: 4; bottom: 20px; display: flex; width: max-content; max-width: 100%; margin: 28px auto 0; padding: 5px; border-radius: 999px; background: #141417; box-shadow: 0 16px 32px -12px rgba(11,11,13,.5); }
-.tabs button, .tabs a { background: none; box-shadow: none; color: #c6c6cc; font-size: 15px; padding: 8px 18px; white-space: nowrap; } .tabs button:hover, .tabs a:hover { background: #2a2a2f; color: #fff; } .tabs [aria-pressed=true], .tabs [aria-pressed=true]:hover { background: var(--sign); color: var(--ink); }
 
 .night { background: var(--night); color: #fff; padding: 112px 20px 120px; } .night > div, .begin > div { width: min(100%, 1080px); margin: 0 auto; }
 .night .lead { margin-top: 16px; max-width: 48ch; font-size: 20px; color: #a9a9b2; }
@@ -108,13 +114,17 @@ input { flex: 1; min-width: 0; min-height: 56px; padding: 8px 20px; border-radiu
 .demo .handset { width: 398px; } .demo .glass { height: 768px; padding-top: 40px; } .demo .glass iframe { height: 728px; border-radius: 26px 26px 0 0; } .demo .glass:has(iframe) { background: #08080a; } .demo figcaption { margin-top: 12px; text-align: center; font-weight: 600; color: var(--soft); }
 
 @media (max-width: 900px) {
-  .cards { position: static; height: auto; padding: 0; margin: 28px auto 20px; max-width: 344px; display: grid; -webkit-mask: none; mask: none; } .cards li { position: static; grid-area: 1 / 1; width: 100%; opacity: 0; } .cards li.on { transform: none; } .cards li.on ~ li.on { opacity: 0; }
+  .sides { display: none; } .stage { height: 100%; } .held { position: absolute; left: 50%; top: 186px; translate: -50% 0; }
+  .says li { top: 28px; left: 50%; width: min(100%, 360px); translate: -50% 0; text-align: center; } .says .big { font-size: 34px; } .says p { margin-top: 8px; font-size: 17px; }
+  .cards { inset: 88px 0 auto; height: auto; -webkit-mask: none; mask: none; } .cards li { display: none; } .cards li:first-child { display: flex; left: 50% !important; top: 0 !important; translate: -50% 0; }
   .grid, .tile.wide, .begin > div, .desk > div, .demo > div, .tv { grid-template-columns: minmax(0, 1fr); } .tile, .tile.wide { padding: 24px; } .tile.wide { gap: 32px; } .counter { margin-bottom: -24px; padding: 20px 20px 32px; }
   .night, .begin { padding-block: 72px; } .begin > div { gap: 56px; } .desk { padding: 16px; } .desk .board { --n: 128px; }
-  .hero { padding-top: 16px; } .stage { margin-top: 32px; } .tabs button, .tabs a { padding: 8px 13px; font-size: 14px; }
+  .hero { padding-top: 16px; }
   .tv { align-content: center; } .tv .board { --n: 40vw; } .wall .board { --n: 88px; } .tri span { display: block; } .tri span + span::before { content: none; }
   .demo { padding: 16px; } .demo .phone-side { order: -1; } .demo .handset { width: 100%; max-width: 398px; }
 }
+@media (max-width: 900px) and (max-height: 840px) { .held .handset { zoom: .88; } }
+@media (min-width: 901px) and (max-height: 720px) { .stage { zoom: .84; } }
 @media (max-height: 780px) { #app > .phone .number { font-size: 132px; } #app > .phone .token { margin-top: 16px; } #app > .phone .sheet { padding-top: 20px; } #app > .phone .now { margin-top: 14px; padding: 10px 0; } }
 @media (max-width: 480px) { .field { flex-direction: column; } input { flex: none; } }
 @media print { body { background: none; } .desk { padding: 0; } .desk > div { display: block; } .desk header, .desk section, .noprint, .desk .panel:not(.scan) { display: none !important; } .scan { box-shadow: none; font-size: 32px; padding-top: 10vh; } .scan h2 { font-size: 48px; } .scan .qr { width: 400px; margin: 40px auto; } }

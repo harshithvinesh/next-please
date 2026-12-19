@@ -1,6 +1,7 @@
 import QRCode from 'qrcode'
 import * as api from './api.js'
 import { esc, flaps, handset, patientView, place } from './art.js'
+import { crowd } from './crowd.js'
 import { LANGS, TEXT, pickLang } from './i18n.js'
 
 const app = document.querySelector('#app'), params = new URLSearchParams(location.search)
@@ -32,31 +33,33 @@ function chime() { // two notes, like the bell at the counter; needs an earlier 
 /* ---------- start page ---------- */
 const everyTongue = (k) => Object.keys(LANGS).map((l) => `<span lang="${l}">${TEXT[l][k]}</span>`).join('')
 function home() {
-  // the phone plays one visit: waiting, nearly there, called
   const visit = (now, mine, waiting = 4) => ({ name: 'Sunrise Clinic', now, waiting, avg_secs: 480, since: 300, paused: false, mine })
+  const waiting = (now, ahead) => visit(now, { number: 26, status: 'waiting', ahead })
+  const card = (n, colour, l, title, line, more = '') => `<li lang="${l}" ${more}><span class="chip ${colour}">${n}</span><span><b>${title}</b><small>${line}</small></span></li>`
+  // Scrolling acts out one visit. Each step: the phone's state and language, the explanation, and what sits on the other side.
   const STEPS = [
-    { tab: 0, s: visit(23, null, 3) },
-    { tab: 1, s: visit(23, { number: 26, status: 'waiting', ahead: 2 }) },
-    { tab: 1, s: visit(24, { number: 26, status: 'waiting', ahead: 1 }) },
-    { tab: 2, s: visit(26, { number: 26, status: 'called', ahead: 0 }) },
+    { s: waiting(23, 2) },
+    { s: visit(23, null, 3), title: 'Scan the code at the door', line: 'Your camera opens the queue. There’s no app to install.', side: '<li class="poster"><p>Scan to take a token</p><img alt="" id="door"></li>' },
+    { s: waiting(23, 2), title: 'Take a token', line: 'One tap gets your number, how many are ahead and about how long.', side: card(26, '', 'en', TEXT.en.ahead(2), TEXT.en.mins(20)) },
+    { s: waiting(23, 2), lang: 'te', title: 'Read it in your language', line: 'English, Telugu or Hindi. The phone remembers your choice.', side: card(26, '', 'te', TEXT.te.ahead(2), TEXT.te.mins(20)) + card(26, '', 'hi', TEXT.hi.ahead(2), TEXT.hi.mins(20)) },
+    { s: waiting(24, 1), title: 'Go and have a chai', line: 'Your dot moves closer to the door each time someone is called.', side: card(24, 'dark', 'en', 'Now serving 24', 'Sunrise Clinic') + card(26, '', 'en', TEXT.en.ahead(1), TEXT.en.mins(10)) },
+    { s: visit(26, { number: 26, status: 'called', ahead: 0 }), title: 'It’s your turn', line: 'The phone rings and turns green. Keep the page open so you hear it.', side: card(26, 'green', 'te', 'మీ వంతు వచ్చింది', 'దయచేసి లోపలికి వెళ్లండి') + card(26, 'green', 'hi', 'आपकी बारी आ गई', 'कृपया अंदर जाएँ') },
   ]
-  // left/right, top, which step lights it, chip, chip colour, language, title, small line: the app's own words
+  // around the phone before you scroll: side, top, lit or faded
   const CARDS = [
-    ['left:24px', 18, 1, '26', '', 'en', TEXT.en.ahead(2), TEXT.en.mins(20)],
-    ['right:24px', 60, 2, '26', '', 'te', TEXT.te.ahead(1), TEXT.te.mins(10)],
-    ['left:0px', 124, 2, '24', 'dark', 'en', 'Now serving 24', 'Sunrise Clinic'],
-    ['right:4px', 166, 3, '26', 'green', 'hi', 'आपकी बारी आ गई', 'कृपया अंदर जाएँ'],
-    ['left:32px', 230, 3, '26', 'green', 'en', 'It’s your turn', 'Please go in'],
-    ['right:28px', 272, 1, '26', '', 'hi', TEXT.hi.ahead(2), TEXT.hi.mins(20)],
-    ['left:12px', 336, 0, '23', 'dark', 'te', TEXT.te.waiting(3), TEXT.te.mins(25)],
-    ['right:0px', 378, 0, '23', 'dark', 'en', TEXT.en.waiting(3), TEXT.en.mins(25)],
+    ['left:24px', 12, 'on', 26, '', 'en', TEXT.en.ahead(2), TEXT.en.mins(20)], ['right:24px', 54, '', 26, '', 'te', TEXT.te.ahead(1), TEXT.te.mins(10)],
+    ['left:0px', 118, '', 24, 'dark', 'en', 'Now serving 24', 'Sunrise Clinic'], ['right:4px', 160, '', 26, 'green', 'hi', 'आपकी बारी आ गई', 'कृपया अंदर जाएँ'],
+    ['left:32px', 224, '', 26, 'green', 'en', 'It’s your turn', 'Please go in'], ['right:28px', 266, 'on', 26, '', 'hi', TEXT.hi.ahead(2), TEXT.hi.mins(20)],
   ]
-  app.innerHTML = `<nav class="nav"><div><span class="logo"><img src="/icon.svg" alt="">Next Please</span><a class="btn main" href="/?demo">Try the demo</a></div></nav>
+  app.innerHTML = `<div class="tour"><canvas class="crowd" aria-hidden="true"></canvas>
+    <nav class="nav"><span class="logo"><img src="/icon.svg" alt="">Next Please</span><a class="btn main" href="/?demo">Try the demo</a></nav>
     <section class="hero"><h1>Wait anywhere but the waiting room</h1>
-      <p class="lead">A token queue for clinics. Patients scan a code, take a token and follow their turn from the tea stall, the car or home.</p>
-      <div class="stage"><ul class="cards" aria-hidden="true">${CARDS.map(([x, y, step, n, c, l, a, b]) => `<li data-step="${step}" lang="${l}" style="${x};top:${y}px"><span class="chip ${c}">${n}</span><span><b>${a}</b><small>${b}</small></span></li>`).join('')}</ul>
-        <div role="img" aria-label="A patient’s phone showing token 26, how many people are ahead and the wait"><div inert>${handset('')}</div></div></div>
-      <div class="tabs"><button data-step="0">Take a token</button><button data-step="1">Wait</button><button data-step="3">Your turn</button><a class="btn" href="/?demo">Try it</a></div></section>
+      <p class="lead">A token queue for clinics. Patients scan a code, take a token and follow their turn from the tea stall, the car or home.</p></section>
+    <section class="story" style="--steps:${STEPS.length}"><div class="pin"><div class="stage">
+      <ul class="cards" data-step="0" aria-hidden="true">${CARDS.map(([x, y, on, n, colour, l, a, b]) => card(n, colour, l, a, b, `class="${on}" style="${x};top:${y}px"`)).join('')}</ul>
+      <ol class="says">${STEPS.slice(1).map((x, i) => `<li data-step="${i + 1}"><h2 class="big">${x.title}</h2><p>${x.line}</p></li>`).join('')}</ol>
+      <div class="held" role="img" aria-label="A patient’s phone showing token 26, how many people are ahead and the wait"><div inert>${handset('')}</div></div>
+      <div class="sides" aria-hidden="true">${STEPS.slice(1).map((x, i) => `<ul data-step="${i + 1}">${x.side}</ul>`).join('')}</div></div></div></section></div>
     <section class="night"><div><h2 class="big">One tap at reception, every screen moves</h2><p class="lead">Go on, call the next patient.</p>
       <div class="grid"><div class="tile wide"><div><h2>Reception gets one big button</h2><p>Someone didn’t come? Skip them and bring them back later. Walk-ins get a token too.</p></div>
           <div class="counter"><h2>Sunrise Clinic</h2><div class="board"><p>Now serving</p><span data-now></span></div><button class="call" data-call></button></div></div>
@@ -65,24 +68,27 @@ function home() {
     <section class="begin"><div><div><h2 class="big">Start a queue for your clinic</h2>
         <form><label for="name">Clinic or shop name</label><div class="field"><input id="name" maxlength="40" required autocomplete="organization" placeholder="Sri Sai Clinic"><button class="main">Open the queue</button></div><p class="soft">Free, with no sign-up. It keeps token numbers, never patients’ names or phone numbers.</p><p role="alert"></p></form></div>
       <div class="poster"><p>Scan to take a token</p><img alt="" id="sample"><p lang="te">${TEXT.te.scan}</p><p lang="hi">${TEXT.hi.scan}</p></div></div></section>`
-  QRCode.toDataURL(`${location.origin}/?demo`, { width: 464, margin: 0, color: { dark: '#0b0b0d' } }).then((u) => { $('#sample').src = u })
+  QRCode.toDataURL(`${location.origin}/?demo`, { width: 464, margin: 0, color: { dark: '#0b0b0d' } }).then((u) => { $('#sample').src = $('#door').src = u })
 
-  let step = -1, timer
+  let step = -1
   function show(n) {
-    const { s, tab } = STEPS[n], old = STEPS[step]?.s
-    $('.glass').innerHTML = patientView(s, { t: TEXT.en, lang: 'en', from: 3, fresh: s.mine && old && !old.mine, prev: old && { now: old.now, pos: old.mine ? place(old.mine.status, old.mine.ahead, 3) : 0 } })
-    app.querySelectorAll('.tabs button').forEach((b, i) => b.setAttribute('aria-pressed', i === tab))
-    app.querySelectorAll('.cards li').forEach((c) => c.classList.toggle('on', Number(c.dataset.step) === n))
+    const { s, lang = 'en' } = STEPS[n], old = STEPS[step]?.s
+    $('.glass').innerHTML = patientView(s, { t: TEXT[lang], lang, from: 3, fresh: s.mine && old && !old.mine, prev: old && { now: old.now, pos: old.mine ? place(old.mine.status, old.mine.ahead, 3) : 0 } })
+    app.querySelectorAll('[data-step]').forEach((el) => el.classList.toggle('on', Number(el.dataset.step) === n))
     step = n
   }
-  show(1)
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setTimeout(() => { show(2); timer = setTimeout(() => show(3), 3200) }, 3200) // plays once
+  const walk = crowd($('.crowd'), matchMedia('(prefers-reduced-motion: reduce)').matches, () => [...app.querySelectorAll('.hero > *, .cards.on li, .says .on > *')]), story = $('.story')
+  function follow() {
+    const r = story.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)))
+    const n = Math.min(STEPS.length - 1, Math.floor(p * STEPS.length + 0.6)) // the first explanation comes in early, the last one stays a little longer
+    if (n !== step) show(n)
+    walk(Math.min(1, p / 0.86), n === STEPS.length - 1)
+  }
+  addEventListener('scroll', follow, { passive: true }); addEventListener('resize', follow); follow()
   let now = 24
   const serve = (from) => { app.querySelectorAll('[data-now]').forEach((el) => { el.innerHTML = flaps(now, from) }); $('[data-call]').textContent = `Call ${now + 1}` }
   serve(now)
   app.addEventListener('click', (e) => {
-    const tab = e.target.closest('.tabs [data-step]')
-    if (tab) { clearTimeout(timer); show(Number(tab.dataset.step)) }
     if (e.target.closest('[data-call]')) { now = now === 98 ? 1 : now + 1; serve(now - 1) }
   })
   $('form').addEventListener('submit', async (e) => {
