@@ -1,0 +1,12 @@
+{
+  "name": "next-please",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 4360 --host 127.0.0.1",
+    "build": "vite build",
+    "test": "node --test --test-force-exit --test-timeout=40000"
+  },
+  "dependencies": { "@supabase/supabase-js": "^2.120.1", "qrcode": "^1.5.4" },
+  "devDependencies": { "vite": "^8.4.4" }
+}
