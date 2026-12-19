@@ -1,5 +1,7 @@
 # Next Please
 
+**Live:** https://next-please-delta.vercel.app ([try both screens](https://next-please-delta.vercel.app/?demo))
+
 A token queue for clinics, salons and service counters. Patients scan a QR code, take a token and watch their turn on their own phone. Reception taps "Call next".
 
 - `/` start page · `/?demo` both screens side by side
