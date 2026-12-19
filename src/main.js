@@ -1,11 +1,9 @@
 import QRCode from 'qrcode'
 import * as api from './api.js'
-import { garland, led, scene, waitingRow } from './art.js'
+import { esc, flaps, handset, patientView, place } from './art.js'
 import { LANGS, TEXT, pickLang } from './i18n.js'
-import { waitMinutes, waitText } from './wait.js'
 
 const app = document.querySelector('#app'), params = new URLSearchParams(location.search)
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const $ = (s) => app.querySelector(s)
 const store = { // private mode or blocked storage: the page still works, it just forgets
   get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } },
@@ -19,7 +17,7 @@ function oops(text) { app.innerHTML = `<div class="oops"><h2>${esc(text)}</h2><p
 function latest() { let n = 0; return (ask, use) => { const mine = ++n; return ask().then((v) => { if (mine === n) use(v) }) } }
 
 const patientLink = (id) => `${location.origin}/?q=${id}`
-async function drawQR(id) { const el = $('.qr'); if (el) el.src = await QRCode.toDataURL(patientLink(id), { width: 640, margin: 2, color: { dark: '#17302b' } }) }
+async function drawQR(id) { const el = $('.qr'); if (el) el.src = await QRCode.toDataURL(patientLink(id), { width: 640, margin: 2, color: { dark: '#0b0b0d' } }) }
 
 let audio
 function chime() { // two notes, like the bell at the counter; needs an earlier tap, which taking a token is
@@ -32,17 +30,61 @@ function chime() { // two notes, like the bell at the counter; needs an earlier 
 }
 
 /* ---------- start page ---------- */
+const everyTongue = (k) => Object.keys(LANGS).map((l) => `<span lang="${l}">${TEXT[l][k]}</span>`).join('')
 function home() {
-  app.innerHTML = `<section class="hero">${scene(24, 26)}<div class="hero-text"><p class="name">Next Please</p>
-      <h1>Wait anywhere but the waiting room</h1>
-      <p class="lead">Patients scan a code, take a token and watch their turn on their own phone, in English, Telugu or Hindi. Reception taps one button.</p>
-      <a class="btn main" href="/?demo">Try both screens</a></div></section>
-    <section class="below"><div class="inner"><ol class="how">
-        <li><div class="thing"><div class="sheet"><img alt="" id="sample">Scan me</div></div><h2>Stick the code at the door</h2><p>No app to install and nothing to sign up for</p></li>
-        <li><div class="thing"><div class="ticket-wrap"><div class="ticket"><p>మీ టోకెన్</p><p class="number">26</p></div></div></div><h2>Patients take a token</h2><p>They see who’s ahead and roughly how long, in their language</p></li>
-        <li><div class="thing"><div class="key">Call 25</div></div><h2>Tap to call the next one</h2><p>Their phone rings and the waiting-room screen changes</p></li></ol>
-      <form class="start"><h2><label for="name">Start a queue for your clinic or shop</label></h2><div class="field"><input id="name" maxlength="40" required autocomplete="organization" placeholder="Clinic name"><button class="main">Open the queue</button></div><p class="small">Free. Only token numbers are kept, never names or phone numbers.</p><p role="alert"></p></form></div></section>`
-  QRCode.toDataURL(`${location.origin}/?demo`, { width: 408, margin: 0, color: { dark: '#17302b', light: '#fffaf0' } }).then((u) => { $('#sample').src = u })
+  // the phone plays one visit: waiting, nearly there, called
+  const visit = (now, mine, waiting = 4) => ({ name: 'Sunrise Clinic', now, waiting, avg_secs: 480, since: 300, paused: false, mine })
+  const STEPS = [
+    { tab: 0, s: visit(23, null, 3) },
+    { tab: 1, s: visit(23, { number: 26, status: 'waiting', ahead: 2 }) },
+    { tab: 1, s: visit(24, { number: 26, status: 'waiting', ahead: 1 }) },
+    { tab: 2, s: visit(26, { number: 26, status: 'called', ahead: 0 }) },
+  ]
+  // left/right, top, which step lights it, chip, chip colour, language, title, small line: the app's own words
+  const CARDS = [
+    ['left:24px', 18, 1, '26', '', 'en', TEXT.en.ahead(2), TEXT.en.mins(20)],
+    ['right:24px', 60, 2, '26', '', 'te', TEXT.te.ahead(1), TEXT.te.mins(10)],
+    ['left:0px', 124, 2, '24', 'dark', 'en', 'Now serving 24', 'Sunrise Clinic'],
+    ['right:4px', 166, 3, '26', 'green', 'hi', 'आपकी बारी आ गई', 'कृपया अंदर जाएँ'],
+    ['left:32px', 230, 3, '26', 'green', 'en', 'It’s your turn', 'Please go in'],
+    ['right:28px', 272, 1, '26', '', 'hi', TEXT.hi.ahead(2), TEXT.hi.mins(20)],
+    ['left:12px', 336, 0, '23', 'dark', 'te', TEXT.te.waiting(3), TEXT.te.mins(25)],
+    ['right:0px', 378, 0, '23', 'dark', 'en', TEXT.en.waiting(3), TEXT.en.mins(25)],
+  ]
+  app.innerHTML = `<nav class="nav"><div><span class="logo"><img src="/icon.svg" alt="">Next Please</span><a class="btn main" href="/?demo">Try the demo</a></div></nav>
+    <section class="hero"><h1>Wait anywhere but the waiting room</h1>
+      <p class="lead">A token queue for clinics. Patients scan a code, take a token and follow their turn from the tea stall, the car or home.</p>
+      <div class="stage"><ul class="cards" aria-hidden="true">${CARDS.map(([x, y, step, n, c, l, a, b]) => `<li data-step="${step}" lang="${l}" style="${x};top:${y}px"><span class="chip ${c}">${n}</span><span><b>${a}</b><small>${b}</small></span></li>`).join('')}</ul>
+        <div role="img" aria-label="A patient’s phone showing token 26, how many people are ahead and the wait"><div inert>${handset('')}</div></div></div>
+      <div class="tabs"><button data-step="0">Take a token</button><button data-step="1">Wait</button><button data-step="3">Your turn</button><a class="btn" href="/?demo">Try it</a></div></section>
+    <section class="night"><div><h2 class="big">One tap at reception, every screen moves</h2><p class="lead">Go on, call the next patient.</p>
+      <div class="grid"><div class="tile wide"><div><h2>Reception gets one big button</h2><p>Someone didn’t come? Skip them and bring them back later. Walk-ins get a token too.</p></div>
+          <div class="counter"><h2>Sunrise Clinic</h2><div class="board"><p>Now serving</p><span data-now></span></div><button class="call" data-call></button></div></div>
+        <div class="tile"><h2>Any TV becomes the token board</h2><p>Open one link on a screen with a browser.</p><div class="wall"><div class="board"><div class="tri">${everyTongue('now')}</div><span data-now></span></div></div></div>
+        <div class="tile"><h2>Each patient reads their own language</h2><p>One tap to switch, and the phone remembers.</p><ul class="speak">${Object.keys(LANGS).map((l) => `<li lang="${l}">${TEXT[l].ahead(2)}</li>`).join('')}</ul></div></div></div></section>
+    <section class="begin"><div><div><h2 class="big">Start a queue for your clinic</h2>
+        <form><label for="name">Clinic or shop name</label><div class="field"><input id="name" maxlength="40" required autocomplete="organization" placeholder="Sri Sai Clinic"><button class="main">Open the queue</button></div><p class="soft">Free, with no sign-up. It keeps token numbers, never patients’ names or phone numbers.</p><p role="alert"></p></form></div>
+      <div class="poster"><p>Scan to take a token</p><img alt="" id="sample"><p lang="te">${TEXT.te.scan}</p><p lang="hi">${TEXT.hi.scan}</p></div></div></section>`
+  QRCode.toDataURL(`${location.origin}/?demo`, { width: 464, margin: 0, color: { dark: '#0b0b0d' } }).then((u) => { $('#sample').src = u })
+
+  let step = -1, timer
+  function show(n) {
+    const { s, tab } = STEPS[n], old = STEPS[step]?.s
+    $('.glass').innerHTML = patientView(s, { t: TEXT.en, lang: 'en', from: 3, fresh: s.mine && old && !old.mine, prev: old && { now: old.now, pos: old.mine ? place(old.mine.status, old.mine.ahead, 3) : 0 } })
+    app.querySelectorAll('.tabs button').forEach((b, i) => b.setAttribute('aria-pressed', i === tab))
+    app.querySelectorAll('.cards li').forEach((c) => c.classList.toggle('on', Number(c.dataset.step) === n))
+    step = n
+  }
+  show(1)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setTimeout(() => { show(2); timer = setTimeout(() => show(3), 3200) }, 3200) // plays once
+  let now = 24
+  const serve = (from) => { app.querySelectorAll('[data-now]').forEach((el) => { el.innerHTML = flaps(now, from) }); $('[data-call]').textContent = `Call ${now + 1}` }
+  serve(now)
+  app.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tabs [data-step]')
+    if (tab) { clearTimeout(timer); show(Number(tab.dataset.step)) }
+    if (e.target.closest('[data-call]')) { now = now === 98 ? 1 : now + 1; serve(now - 1) }
+  })
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault(); const b = $('form button'); b.disabled = true
     try { const q = await api.createQueue($('#name').value); store.set(`desk:${q.id}`, q.key); location.href = `/?desk=${q.id}#${q.key}` }
@@ -57,7 +99,7 @@ function desk(id) {
   store.set(`desk:${id}`, key)
   let s = null, busy = false, shown
   app.innerHTML = `<div class="desk"><div><header><h2 id="title"></h2><a class="btn" href="/?tv=${id}" target="_blank" rel="noopener">Waiting-room screen</a></header>
-    <section><div id="note"></div><div id="lamp"></div><button class="main call" data-do="next"></button>
+    <section><div id="note"></div><div class="board"><p>Now serving</p><span id="lamp"></span></div><button class="call" data-do="next"></button>
       <div class="row"><button data-do="skip">Didn’t come</button><button data-do="walkin">Add a walk-in</button><button data-do="pause"></button></div><p role="alert" class="row"></p></section>
     <aside><div class="panel"><h2 id="count"></h2><ul class="roll" id="next"></ul><div id="missed"></div></div>
       <div class="panel scan"><h2>${TEXT.en.scan}</h2><p><span lang="te">${TEXT.te.scan}</span><br><span lang="hi">${TEXT.hi.scan}</span></p><img class="qr" alt="QR code for patients"><p class="noprint"><button data-do="print">Print for the door</button> <a class="plain btn" href="/?q=${id}" target="_blank" rel="noopener">Open it</a></p></div>
@@ -67,7 +109,7 @@ function desk(id) {
     if (!state) { stop(); return oops('This reception link doesn’t work any more.') }
     s = state; document.title = `${s.now ? `${s.now} · ` : ''}${s.name}`
     $('#title').textContent = s.name
-    if (shown !== s.now) { $('#lamp').innerHTML = led(s.now, 'Now serving'); shown = s.now }
+    if (shown !== s.now) { $('#lamp').innerHTML = flaps(s.now, shown); shown = s.now }
     $('#note').innerHTML = s.paused ? '<p class="paused">On a break. Patients can see this.</p>' : ''
     const call = $('.call'); call.textContent = s.next.length ? `Call ${s.next[0]}` : s.now ? `Finish ${s.now}` : 'No one is waiting'; call.disabled = busy || (!s.next.length && !s.now)
     $('[data-do=skip]').disabled = busy || !s.now; $('[data-do=pause]').textContent = s.paused ? 'Back from break' : 'Take a break'
@@ -95,38 +137,26 @@ function desk(id) {
 
 /* ---------- patient ---------- */
 function phone(id) {
-  let mine = store.get(`token:${id}`), last = null, drawn = '', fresh = false, lang = pickLang(store.get('lang'), navigator.languages), t = TEXT[lang]
+  let mine = store.get(`token:${id}`), last = null, drawn = '', prev, fresh = false, lang = pickLang(store.get('lang'), navigator.languages), t = TEXT[lang]
   const called = (s) => s.mine?.status === 'called'
   const trouble = (e) => (e.code === 'queue_full' ? t.full : e.code === 'queue_not_found' ? t.closed : t.offline)
-  const ticket = (n, text, cls = '') => `<div class="ticket-wrap ${fresh ? 'fresh' : ''}"><div class="ticket ${cls}"><p>${t.yours}</p><p class="number">${n}</p><hr>${text}</div></div>`
   function paint(s) {
     if (!s) { stop(); return oops(t.closed) }
     const m = s.mine
     if (mine && !m) { mine = null; store.set(`token:${id}`, null) } // reception started a new day
     if (called(s) && last && !called(last)) chime()
-    const moved = last && last.now !== s.now
+    if (m && mine && m.ahead > (mine.from || 0)) store.set(`token:${id}`, mine = { ...mine, from: m.ahead }) // where you joined, so the path shows how far you've come
     last = s
-    draw(moved)
+    draw()
   }
-  function draw(moved = false) {
-    const s = last, m = s.mine, ahead = m ? m.ahead : s.waiting
-    const wait = waitText(waitMinutes({ ahead, avgSecs: s.avg_secs, since: s.since }), t)
+  function draw() {
+    const s = last, m = s.mine, from = mine?.from, at = { now: s.now, pos: place(m?.status, m ? m.ahead : 0, from) }
     document.documentElement.lang = lang
     document.title = `${called(s) ? `🔔 ${m.number}` : m?.status === 'waiting' ? `${m.number} (${m.ahead})` : ''} ${s.name}`.trim()
-    let body, foot = t.note
-    if (!m) body = `<div><p class="say">${t.waiting(s.waiting)}</p>${s.waiting ? `<p>${wait}</p>` : ''}</div><button class="main" data-do="take">${t.take}</button>`
-    else if (m.status === 'waiting') { body = ticket(m.number, `<p class="say">${t.ahead(m.ahead)}</p><p>${s.paused ? t.paused : s.now || m.ahead ? wait : t.notStarted}</p>`); foot = t.keepOpen }
-    else if (m.status === 'called') { body = ticket(m.number, `<p class="say">${t.turn}</p>`, 'yours'); foot = '' }
-    else if (m.status === 'skipped') { body = ticket(m.number, `<p class="say">${t.missed}</p><p>${t.missedHow}</p>`); foot = '' }
-    else { body = `<p class="say">${m.status === 'done' ? t.done : t.left}</p><button class="main" data-do="again">${t.again}</button>` }
-    const inLine = m?.status === 'waiting', open = m?.status === 'called'
-    const html = `<div class="phone">${garland(4)}<header><h2>${esc(s.name)}</h2>
-      <div class="langs" role="group" aria-label="${t.language}">${Object.entries(LANGS).map(([k, v]) => `<button lang="${k}" data-lang="${k}" aria-pressed="${k === lang}">${v}</button>`).join('')}</div>${led(s.now, t.now)}</header>
-      <div class="body" aria-live="polite">${body}<p role="alert"></p></div>
-      <div class="floor">${waitingRow({ ahead: inLine || !m ? ahead : 0, me: inLine || open, open, label: t.you })}<p>${foot}</p>${inLine ? `<button class="plain" data-do="leave">${t.leave}</button>` : ''}</div></div>`
+    document.querySelector('[name=theme-color]').content = called(s) ? '#2fd27a' : '#ffc933'
+    const html = patientView(s, { t, lang, from, prev: at })
     if (html === drawn) return // nothing new to show: don't disturb a tap or a screen reader
-    drawn = html; app.innerHTML = html; fresh = false
-    if (moved) $('.led').classList.add('blink')
+    drawn = html; app.innerHTML = patientView(s, { t, lang, from, fresh, prev: prev || at }); fresh = false; prev = at
   }
   const newest = latest()
   const refresh = () => { const asked = mine?.secret; return newest(() => api.queueState(id, asked), (s) => { if (asked === mine?.secret) paint(s) }).catch((e) => { if (!last) oops(trouble(e)) }) }
@@ -149,13 +179,12 @@ function phone(id) {
 /* ---------- waiting-room screen ---------- */
 function tv(id) {
   let now
-  const all = (k) => Object.keys(LANGS).map((l) => `<span lang="${l}">${TEXT[l][k]}</span>`).join('')
-  app.innerHTML = `<div class="tv">${garland(12)}<div><div id="lamp"></div><div class="panel"><h2 id="title"></h2><img class="qr" alt="QR code to take a token">${Object.keys(LANGS).map((l) => `<p lang="${l}">${TEXT[l].scan}</p>`).join('')}<p class="paused" id="rest" hidden>${all('break')}</p></div></div></div>`
+  app.innerHTML = `<div class="tv"><div class="board"><div class="tri">${everyTongue('now')}</div><span id="lamp"></span></div><div class="panel"><h2 id="title"></h2><img class="qr" alt="QR code to take a token">${Object.keys(LANGS).map((l) => `<p lang="${l}">${TEXT[l].scan}</p>`).join('')}<p class="paused tri" id="rest" hidden>${everyTongue('break')}</p></div></div>`
   drawQR(id)
   const refresh = () => api.queueState(id).then((s) => {
     if (!s) { stop(); return oops(TEXT.en.closed) }
     $('#title').textContent = s.name; $('#rest').hidden = !s.paused
-    if (now !== s.now) { $('#lamp').innerHTML = led(s.now, all('now')); if (now !== undefined) $('.led').classList.add('blink'); now = s.now }
+    if (now !== s.now) { $('#lamp').innerHTML = flaps(s.now, now); now = s.now }
   }).catch((e) => { if (now === undefined) oops(problem(e)) })
   const stop = api.watch(id, refresh)
   refresh()
@@ -172,8 +201,8 @@ async function demo() {
     }
   } catch (e) { return oops(problem(e)) }
   app.innerHTML = `<div class="demo"><div><header><h2>Take a token on the phone, then call it from reception</h2><a class="btn" href="/">Back</a></header>
-    <figure><iframe title="Reception" src="/?desk=${q.id}#${q.key}"></iframe><figcaption>Reception</figcaption></figure>
-    <figure class="handset"><iframe title="Patient’s phone" src="/?q=${q.id}" allow="autoplay"></iframe><figcaption>Patient’s phone</figcaption></figure></div></div>`
+    <figure><div class="window"><iframe title="Reception" src="/?desk=${q.id}#${q.key}"></iframe></div><figcaption>Reception</figcaption></figure>
+    <figure class="phone-side">${handset(`<iframe title="Patient’s phone" src="/?q=${q.id}" allow="autoplay"></iframe>`)}<figcaption>Patient’s phone</figcaption></figure></div></div>`
 }
 
 const clean = (v) => (/^[0-9A-F]{8}$/.test(v || '') ? v : null)
