@@ -1,0 +1,19 @@
+services:
+  # docker compose up --build  →  http://localhost:8090
+  web:
+    build: .
+    ports: ["8090:8080"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # docker compose --profile dev up dev  →  http://localhost:4361, reloads as you edit
+  dev:
+    profiles: [dev]
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npx vite --host 0.0.0.0 --port 4361"
+    ports: ["127.0.0.1:4361:4361"]
+    volumes: [".:/app", "/app/node_modules"]

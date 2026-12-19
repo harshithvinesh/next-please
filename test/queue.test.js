@@ -1,16 +1,29 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as api from '../src/api.js'
+import { LANGS, TEXT, pickLang } from '../src/i18n.js'
 import { waitMinutes, waitText } from '../src/wait.js'
 
 test('wait estimate', () => {
   assert.equal(waitMinutes({ ahead: 2, avgSecs: 480, since: 120 }), 22)
   assert.equal(waitMinutes({ ahead: 0, avgSecs: 480, since: 900 }), 0)
   assert.equal(waitMinutes({ ahead: 1, avgSecs: 480, since: null }), 8)
-  assert.equal(waitText(1), 'any moment now')
-  assert.equal(waitText(22), 'about 20 min')
-  assert.equal(waitText(59), 'about 60 min')
-  assert.equal(waitText(119), 'about 2 hr')
+  assert.equal(waitText(1, TEXT.en), 'Any moment now')
+  assert.equal(waitText(22, TEXT.en), 'About 20 min')
+  assert.equal(waitText(59, TEXT.en), 'About 1 hr')
+  assert.equal(waitText(119, TEXT.en), 'About 2 hr')
+  assert.equal(waitText(75, TEXT.hi), 'लगभग 1 घंटा 20 मिनट')
+})
+
+test('languages', () => {
+  const keys = Object.keys(TEXT.en).sort()
+  for (const l of Object.keys(LANGS)) {
+    assert.deepEqual(Object.keys(TEXT[l]).sort(), keys, `${l} has every phrase`)
+    for (const k of keys) assert.equal(typeof TEXT[l][k], typeof TEXT.en[k], `${l}.${k}`)
+  }
+  assert.equal(pickLang(null, ['te-IN', 'en']), 'te')
+  assert.equal(pickLang('hi', ['te']), 'hi')
+  assert.equal(pickLang('xx', ['fr']), 'en')
 })
 
 // Runs against the real database with a throwaway queue.
