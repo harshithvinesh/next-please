@@ -18,3 +18,5 @@ npm install
 npm run dev     # http://localhost:4360
 npm test        # runs a throwaway queue against the live database
 ```
+
+Pushing to `main` deploys the live site through Vercel. Database changes in `supabase/migrations/` are applied separately.
