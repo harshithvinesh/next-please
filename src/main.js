@@ -1,8 +1,11 @@
 import QRCode from 'qrcode'
+import { alertStatus, turnOnAlerts } from './alerts.js'
 import * as api from './api.js'
 import { esc, flaps, handset, patientView, place } from './art.js'
 import { crowd } from './crowd.js'
 import { LANGS, TEXT, pickLang } from './i18n.js'
+import { rupees } from './upi.js'
+import { announce, canSpeak, missing, voices } from './voice.js'
 
 const app = document.querySelector('#app'), params = new URLSearchParams(location.search)
 const $ = (s) => app.querySelector(s)
@@ -10,7 +13,7 @@ const store = { // private mode or blocked storage: the page still works, it jus
   get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } },
   set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch { /* see above */ } },
 }
-const PROBLEMS = { queue_full: 'This queue is full right now. Please ask at reception.', queue_not_found: 'This queue isn’t open any more.', too_busy: 'Too many queues were started in the last hour. Please try again later.', bad_name: 'Type a name of up to 40 letters.' }
+const PROBLEMS = { queue_full: 'This queue is full right now. Please ask at reception.', queue_not_found: 'This queue isn’t open any more.', too_busy: 'Too many queues were started in the last hour. Please try again later.', bad_name: 'Type a name of up to 40 letters.', bad_payment: 'Check the UPI ID (like clinic@okaxis) and the fee, in whole rupees up to 1,00,000.' }
 const problem = (e) => PROBLEMS[e.code] || 'Couldn’t reach the queue. Check your internet and try again.'
 function oops(text) { app.innerHTML = `<div class="oops"><h2>${esc(text)}</h2><p><a href="/">Go to the start</a></p></div>` }
 
@@ -43,7 +46,7 @@ function home() {
     { s: waiting(23, 2), title: 'Take a token', line: 'One tap gets your number, how many are ahead and about how long.', side: card(26, '', 'en', TEXT.en.ahead(2), TEXT.en.mins(20)) },
     { s: waiting(23, 2), lang: 'te', title: 'Read it in your language', line: 'English, Telugu or Hindi. The phone remembers your choice.', side: card(26, '', 'te', TEXT.te.ahead(2), TEXT.te.mins(20)) + card(26, '', 'hi', TEXT.hi.ahead(2), TEXT.hi.mins(20)) },
     { s: waiting(24, 1), title: 'Go and have a chai', line: 'Your dot moves closer to the door each time someone is called.', side: card(24, 'dark', 'en', 'Now serving 24', 'Sunrise Clinic') + card(26, '', 'en', TEXT.en.ahead(1), TEXT.en.mins(10)) },
-    { s: visit(26, { number: 26, status: 'called', ahead: 0 }), title: 'It’s your turn', line: 'The phone rings and turns green. Keep the page open so you hear it.', side: card(26, 'green', 'te', 'మీ వంతు వచ్చింది', 'దయచేసి లోపలికి వెళ్లండి') + card(26, 'green', 'hi', 'आपकी बारी आ गई', 'कृपया अंदर जाएँ') },
+    { s: visit(26, { number: 26, status: 'called', ahead: 0 }), title: 'It’s your turn', line: 'The phone rings and turns green. Turn on alerts and it tells you even with the page closed.', side: card(26, 'green', 'te', 'మీ వంతు వచ్చింది', 'దయచేసి లోపలికి వెళ్లండి') + card(26, 'green', 'hi', 'आपकी बारी आ गई', 'कृपया अंदर जाएँ') },
   ]
   // around the phone before you scroll: side, top, lit or faded
   const CARDS = [
@@ -63,7 +66,7 @@ function home() {
     <section class="night"><div><h2 class="big">One tap at reception, every screen moves</h2><p class="lead">Go on, call the next patient.</p>
       <div class="grid"><div class="tile wide"><div><h2>Reception gets one big button</h2><p>Someone didn’t come? Skip them and bring them back later. Walk-ins get a token too.</p></div>
           <div class="counter"><h2>Sunrise Clinic</h2><div class="board"><p>Now serving</p><span data-now></span></div><button class="call" data-call></button></div></div>
-        <div class="tile"><h2>Any TV becomes the token board</h2><p>Open one link on a screen with a browser.</p><div class="wall"><div class="board"><div class="tri">${everyTongue('now')}</div><span data-now></span></div></div></div>
+        <div class="tile"><h2>Any TV becomes the token board</h2><p>Open one link on a screen with a browser. It can call out each token in Telugu, Hindi and English.</p><div class="wall"><div class="board"><div class="tri">${everyTongue('now')}</div><span data-now></span></div></div></div>
         <div class="tile"><h2>Each patient reads their own language</h2><p>One tap to switch, and the phone remembers.</p><ul class="speak">${Object.keys(LANGS).map((l) => `<li lang="${l}">${TEXT[l].ahead(2)}</li>`).join('')}</ul></div></div></div></section>
     <section class="begin"><div><div><h2 class="big">Start a queue for your clinic</h2>
         <form><label for="name">Clinic or shop name</label><div class="field"><input id="name" maxlength="40" required autocomplete="organization" placeholder="Sri Sai Clinic"><button class="main">Open the queue</button></div><p class="soft">Free, with no sign-up. It keeps token numbers, never patients’ names or phone numbers.</p><p role="alert"></p></form></div>
@@ -108,6 +111,11 @@ function desk(id) {
     <section><div id="note"></div><div class="board"><p>Now serving</p><span id="lamp"></span></div><button class="call" data-do="next"></button>
       <div class="row"><button data-do="skip">Didn’t come</button><button data-do="walkin">Add a walk-in</button><button data-do="pause"></button></div><p role="alert" class="row"></p></section>
     <aside><div class="panel"><h2 id="count"></h2><ul class="roll" id="next"></ul><div id="missed"></div></div>
+      <div class="panel money"><h2>Payments</h2><div id="owed"></div>
+        <form hidden><p class="soft">Patients pay straight to this UPI ID from their phone. Check that the money arrived, then mark their token paid here.</p>
+          <label for="upi">Clinic’s UPI ID</label><input id="upi" maxlength="130" placeholder="clinic@okaxis" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <label for="fee">Fee in rupees (leave empty if it varies)</label><input id="fee" type="number" inputmode="numeric" min="1" max="100000" step="1">
+          <p role="alert"></p><div class="row"><button class="main">Save</button><button type="button" data-do="closepay">Cancel</button></div></form></div>
       <div class="panel scan"><h2>${TEXT.en.scan}</h2><p><span lang="te">${TEXT.te.scan}</span><br><span lang="hi">${TEXT.hi.scan}</span></p><img class="qr" alt="QR code for patients"><p class="noprint"><button data-do="print">Print for the door</button> <a class="plain btn" href="/?q=${id}" target="_blank" rel="noopener">Open it</a></p></div>
       <p class="noprint"><button class="plain" data-do="reset">Start a new day</button></p></aside></div></div>`
   drawQR(id)
@@ -122,13 +130,28 @@ function desk(id) {
     $('#count').textContent = s.waiting ? `${s.waiting} waiting` : 'Nobody waiting'
     $('#next').innerHTML = s.next.slice(0, 24).map((n) => `<li>${n}</li>`).join('') + (s.next.length > 24 ? `<li>+${s.next.length - 24}</li>` : '')
     $('#missed').innerHTML = s.skipped.length ? `<p class="missed">Didn’t come when called. Tap if they’re back:</p><ul class="roll skipped">${s.skipped.map((n) => `<li><button data-do="recall" data-n="${n}" aria-label="Put token ${n} back in the queue">${n}</button></li>`).join('')}</ul>` : ''
+    money()
   }
+  function money() {
+    const roll = (list, act, label) => `<ul class="roll">${list.map((n) => `<li><button data-do="${act}" data-n="${n}" aria-label="${label(n)}">${n}</button></li>`).join('')}</ul>`
+    $('#owed').innerHTML = !s.pay ? '<p class="soft">Let patients pay by UPI from their phone.</p><p><button data-do="editpay">Set up UPI</button></p>'
+      : `<p class="soft">${s.pay.fee ? `${rupees(s.pay.fee)} to ` : 'To '}${esc(s.pay.upi)} <button class="plain" data-do="editpay">Change</button></p>
+        ${s.unpaid.length ? `<p>Not paid yet. Tap when the money arrives:</p>${roll(s.unpaid, 'paid', (n) => `Mark token ${n} paid`)}` : ''}${s.paid.length ? `<p>Paid. Tap to undo:</p>${roll(s.paid, 'unpaid', (n) => `Mark token ${n} not paid`)}` : ''}`
+  }
+  const payForm = (open) => { $('.money form').hidden = !open; $('#owed').hidden = open; $('.money [role=alert]').textContent = ''; if (open) { $('#upi').value = s.pay?.upi || ''; $('#fee').value = s.pay?.fee || ''; $('#upi').focus() } }
+  $('.money form').addEventListener('submit', async (e) => {
+    e.preventDefault(); const b = $('.money form .main'); b.disabled = true
+    try { await api.setPayment(id, key, $('#upi').value, Number($('#fee').value) || null); await refresh(); payForm(false) }
+    catch (err) { $('.money [role=alert]').textContent = problem(err) }
+    b.disabled = false
+  })
   const newest = latest()
   const refresh = () => newest(() => api.staffState(id, key), paint).catch((e) => { if (!s) oops(problem(e)) })
   app.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-do]'); if (!b || busy || !s) return
     const act = b.dataset.do
     if (act === 'print') return print()
+    if (act === 'editpay' || act === 'closepay') return payForm(act === 'editpay')
     if (act === 'reset' && !confirm('Clear every token and start again from 1?')) return
     busy = true; $('section [role=alert]').textContent = ''; paint(s)
     try {
@@ -143,7 +166,9 @@ function desk(id) {
 
 /* ---------- patient ---------- */
 function phone(id) {
-  let mine = store.get(`token:${id}`), last = null, drawn = '', prev, fresh = false, lang = pickLang(store.get('lang'), navigator.languages), t = TEXT[lang]
+  // An iPhone keeps a home-screen page's storage apart from Safari's, so the token travels in the address (after the #, never sent to a server).
+  const carried = location.hash.match(/^#(\d+)\.([0-9a-f-]{36})$/)
+  let mine = store.get(`token:${id}`) || (carried && { number: Number(carried[1]), secret: carried[2] }), alerts = alertStatus(), last = null, drawn = '', prev, fresh = false, lang = pickLang(store.get('lang'), navigator.languages), t = TEXT[lang]
   const called = (s) => s.mine?.status === 'called'
   const trouble = (e) => (e.code === 'queue_full' ? t.full : e.code === 'queue_not_found' ? t.closed : t.offline)
   function paint(s) {
@@ -160,9 +185,9 @@ function phone(id) {
     document.documentElement.lang = lang
     document.title = `${called(s) ? `🔔 ${m.number}` : m?.status === 'waiting' ? `${m.number} (${m.ahead})` : ''} ${s.name}`.trim()
     document.querySelector('[name=theme-color]').content = called(s) ? '#2fd27a' : '#ffc933'
-    const html = patientView(s, { t, lang, from, prev: at })
+    const html = patientView(s, { t, lang, from, prev: at, alerts })
     if (html === drawn) return // nothing new to show: don't disturb a tap or a screen reader
-    drawn = html; app.innerHTML = patientView(s, { t, lang, from, fresh, prev: prev || at }); fresh = false; prev = at
+    drawn = html; app.innerHTML = patientView(s, { t, lang, from, fresh, prev: prev || at, alerts }); fresh = false; prev = at
   }
   const newest = latest()
   const refresh = () => { const asked = mine?.secret; return newest(() => api.queueState(id, asked), (s) => { if (asked === mine?.secret) paint(s) }).catch((e) => { if (!last) oops(trouble(e)) }) }
@@ -171,7 +196,15 @@ function phone(id) {
     if (pick) { lang = pick.dataset.lang; t = TEXT[lang]; store.set('lang', lang); draw(); $(`[data-lang=${lang}]`).focus(); return }
     const b = e.target.closest('[data-do]'); if (!b || b.disabled) return
     if (b.dataset.do === 'leave' && !confirm(t.leaveSure)) return
+    if (b.dataset.do === 'alert' && (alerts === 'iphone' || alerts === 'how')) { history.replaceState(null, '', `#${mine.number}.${mine.secret}`); alerts = 'how'; return draw() }
     b.disabled = true
+    if (b.dataset.do === 'alert') {
+      const ok = await turnOnAlerts(id, mine.secret, lang).catch((e) => { console.error(e); return null })
+      alerts = alertStatus()
+      if (ok) await refresh()
+      else { drawn = ''; draw(); if (ok === null) $('[role=alert]').textContent = t.alertFailed }
+      return
+    }
     try {
       if (b.dataset.do === 'leave') await api.leaveQueue(id, mine.secret)
       else { audio ??= window.AudioContext ? new AudioContext() : undefined; audio?.resume(); mine = await api.takeToken(id); store.set(`token:${id}`, mine); fresh = true; navigator.wakeLock?.request('screen').catch(() => {}) }
@@ -185,12 +218,20 @@ function phone(id) {
 /* ---------- waiting-room screen ---------- */
 function tv(id) {
   let now
-  app.innerHTML = `<div class="tv"><div class="board"><div class="tri">${everyTongue('now')}</div><span id="lamp"></span></div><div class="panel"><h2 id="title"></h2><img class="qr" alt="QR code to take a token">${Object.keys(LANGS).map((l) => `<p lang="${l}">${TEXT[l].scan}</p>`).join('')}<p class="paused tri" id="rest" hidden>${everyTongue('break')}</p></div></div>`
+  app.innerHTML = `<div class="tv"><div class="board"><div class="tri">${everyTongue('now')}</div><span id="lamp"></span></div><div class="panel"><h2 id="title"></h2><img class="qr" alt="QR code to take a token">${Object.keys(LANGS).map((l) => `<p lang="${l}">${TEXT[l].scan}</p>`).join('')}<p class="paused tri" id="rest" hidden>${everyTongue('break')}</p>${canSpeak ? '<button class="voice">Turn on the voice</button><p id="heard" role="status"></p>' : ''}</div></div>`
   drawQR(id)
+  let speaking = false // browsers stay silent until someone taps the page
+  $('.voice')?.addEventListener('click', async () => {
+    const gone = missing(await voices())
+    speaking = gone.length < Object.keys(LANGS).length; $('.voice').hidden = speaking
+    $('#heard').textContent = gone.length ? `This device has no voice for ${gone.join(', ')}.` : 'The voice is on.'
+    if (now) announce(now)
+    if (speaking) setTimeout(() => { $('#heard').textContent = '' }, 10000)
+  })
   const refresh = () => api.queueState(id).then((s) => {
     if (!s) { stop(); return oops(TEXT.en.closed) }
     $('#title').textContent = s.name; $('#rest').hidden = !s.paused
-    if (now !== s.now) { $('#lamp').innerHTML = flaps(s.now, now); now = s.now }
+    if (now !== s.now) { $('#lamp').innerHTML = flaps(s.now, now); now = s.now; if (speaking && now) announce(now) }
   }).catch((e) => { if (now === undefined) oops(problem(e)) })
   const stop = api.watch(id, refresh)
   refresh()

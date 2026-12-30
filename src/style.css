@@ -2,7 +2,7 @@
   --ease: cubic-bezier(.2,.7,.2,1); --full: 100dvh;
   font-family: 'Schibsted Grotesk', 'Anek Telugu', 'Anek Devanagari', sans-serif; font-size: 17px; line-height: 1.5; color: var(--ink); -webkit-font-smoothing: antialiased; }
 [lang=te], [lang=hi] { line-height: 1.55; } /* not :lang(), which would also reach the digits inside */
-* { box-sizing: border-box; margin: 0; }
+* { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
 body { min-height: 100dvh; background: var(--bg); }
 h1, .big { font-size: clamp(40px, 4.5vw, 65px); font-weight: 700; line-height: 1.04; letter-spacing: -.03em; text-wrap: balance; }
 .big { font-size: clamp(34px, 4vw, 56px); }
@@ -43,9 +43,10 @@ button:disabled { opacity: .4; cursor: default; }
 .sheet { flex: 1; width: 100%; background: #fff; border-radius: 28px 28px 0 0; padding: 28px max(24px, calc(50% - 196px)) calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
 .sheet .soft { font-size: 19px; } .sheet .note { margin-top: 16px; font-size: 15px; }
 .sheet .main { width: 100%; min-height: 60px; margin-top: 24px; font-size: 19px; }
+.sheet .wide { width: 100%; min-height: 56px; margin-top: 16px; } .sheet .wide + .note { margin-top: 10px; } .sheet a.wide { background: var(--sign); box-shadow: none; } .sheet a.wide:hover { background: #ffd65f; } .go .sheet a.wide { background: #fff; margin-top: 28px; }
 .sheet .plain { margin: auto auto 0; padding-top: 12px; font-size: 15px; font-weight: 500; }
 .now { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; padding: 14px 0; border-block: 1px solid var(--line); font-weight: 600; } .now .flaps { font-size: 34px; }
-.go, .go .sheet { background: var(--go); } .go .me .dot, .go .person { fill: var(--go); } .go .sheet { text-align: center; } .go .say { font-size: 32px; } .go .token { margin-top: 56px; }
+.go, .go .sheet { background: var(--go); } .go .note { color: var(--ink); } .go .me .dot, .go .person { fill: var(--go); } .go .sheet { text-align: center; } .go .say { font-size: 32px; } .go .token { margin-top: 56px; }
 
 /* start page */
 .tour { position: relative; } .crowd { position: sticky; top: 0; display: block; width: 100%; height: 100vh; margin-bottom: -100vh; }
@@ -101,11 +102,12 @@ input { flex: 1; min-width: 0; min-height: 56px; padding: 8px 20px; border-radiu
 .roll li { min-width: 48px; height: 44px; padding: 0 10px; display: grid; place-items: center; font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 13px; background: var(--bg); } .roll li:first-child { background: var(--sign); } .roll.skipped li, .roll.skipped li:first-child { background: none; height: auto; padding: 0; }
 .missed { margin-top: 16px; } .qr { display: block; width: min(100%, 200px); margin: 12px auto; } .scan { text-align: center; } .scan h2 + p { color: var(--soft); }
 .paused { margin-bottom: 12px; padding: 12px 20px; border-radius: 20px; background: var(--sign); font-weight: 600; }
+.money form { display: grid; gap: 8px; margin-top: 14px; } .money input { min-height: 48px; width: 100%; } .money input + label { margin-top: 6px; } .money .row { margin-top: 8px; } .money .roll li, .money .roll li:first-child { height: auto; padding: 0; background: none; } .money p + p { margin-top: 14px; }
 
 /* waiting-room TV */
 .tv { min-height: 100dvh; display: grid; grid-template-columns: 1.9fr 1fr; gap: 3vw; align-items: center; padding: 4vh 3.500vw; background: var(--ink); color: #fff; }
 .tv .board { padding: 0; background: none; --n: min(58vh, 30vw); font-size: clamp(20px, 2.500vw, 52px); } .tv .board .flaps { margin-top: 4vh; }
-.tv .panel { text-align: center; color: var(--ink); padding: 4vh 2vw; border-radius: 2vw; font-size: clamp(18px, 1.700vw, 32px); } .tv h2 { font-size: 1.300em; } .tv .qr { width: min(84%, 40vh); margin: 2vh auto; } .tv .paused { margin: 2vh 0 0; }
+.tv .panel { text-align: center; color: var(--ink); padding: 4vh 2vw; border-radius: 2vw; font-size: clamp(18px, 1.700vw, 32px); } .tv h2 { font-size: 1.300em; } .tv .qr { width: min(84%, 40vh); margin: 2vh auto; } .tv .paused { margin: 2vh 0 0; } .tv .voice { margin-top: 2vh; } .tv #heard:empty { display: none; }
 
 /* try it */
 .demo { min-height: 100dvh; padding: 20px 24px 32px; } .demo > div { width: min(100%, 1240px); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 398px; gap: 20px 40px; align-items: start; }

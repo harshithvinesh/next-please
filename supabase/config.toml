@@ -1,0 +1,20 @@
+# For a local copy: `supabase start`. Ports differ from the default so it can run next to another project.
+project_id = "next-please"
+[api]
+port = 55321
+[db]
+port = 55322
+shadow_port = 55320
+major_version = 17
+[studio]
+enabled = false
+[local_smtp]
+enabled = false
+[storage]
+enabled = false
+[auth]
+enabled = false
+[analytics]
+enabled = false
+[functions.push]
+verify_jwt = false

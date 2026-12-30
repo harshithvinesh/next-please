@@ -1,4 +1,5 @@
 import { LANGS } from './i18n.js'
+import { rupees, upiLink } from './upi.js'
 import { waitMinutes, waitText } from './wait.js'
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -23,18 +24,22 @@ export function path(pos, was, ahead) {
 }
 
 /* what a patient sees. Used by the real page and by the phone on the start page, so the picture can't drift from the product. */
-export function patientView(s, { t, lang, fresh, from = 0, prev }) {
+export function patientView(s, { t, lang, fresh, from = 0, prev, alerts = 'none' }) {
   const m = s.mine, status = m?.status, ahead = m ? m.ahead : s.waiting, live = status === 'waiting' || status === 'called'
   const wait = waitText(waitMinutes({ ahead, avgSecs: s.avg_secs, since: s.since }), t)
   const pos = place(status, ahead, from), now = `<div class="now"><span>${t.now}</span>${flaps(s.now, prev?.now)}</div>`
   const head = `<header><h2>${esc(s.name)}</h2><div class="langs" role="group" aria-label="${t.language}">${Object.entries(LANGS).map(([k, v]) => `<button lang="${k}" data-lang="${k}" aria-pressed="${k === lang}">${v}</button>`).join('')}</div></header>`
   const token = `<div class="token ${fresh ? 'fresh' : ''}"><p>${t.yours}</p><p class="number">${m?.number}</p></div>`
+  // alerts: see alertStatus() in alerts.js. The start page's phone passes none and shows the plain note.
+  const alert = m?.alert ? `<p class="note">${t.alertOn}</p>` : alerts === 'blocked' ? `<p class="note">${t.alertBlocked}</p>` : alerts === 'none' ? `<p class="note">${t.keepOpen}</p>`
+    : `<button class="wide" data-do="alert">${t.alert}</button><p class="note">${alerts === 'how' ? t.alertHow : t.keepOpen}</p>`
+  const pay = !s.pay || !m ? '' : m.paid ? `<p class="note">${t.paid}</p>` : `<a class="btn wide" href="${esc(upiLink(s.pay, s.name, m.number))}">${t.pay(s.pay.fee && rupees(s.pay.fee))}</a><p class="note">${esc(t.payTo(s.name, s.pay.upi))}</p>`
   let sheet
   if (!m) sheet = `<p class="say">${t.waiting(s.waiting)}</p>${s.waiting ? `<p class="soft">${wait}</p>` : ''}<button class="main" data-do="take">${t.take}</button><p class="note">${t.note}</p>`
-  else if (status === 'waiting') sheet = `<p class="say">${t.ahead(m.ahead)}</p><p class="soft">${s.paused ? t.paused : s.now || m.ahead ? wait : t.notStarted}</p>${now}<p class="note">${t.keepOpen}</p><button class="plain" data-do="leave">${t.leave}</button>`
-  else if (status === 'called') sheet = `<p class="say">${t.turn}</p>`
+  else if (status === 'waiting') sheet = `<p class="say">${t.ahead(m.ahead)}</p><p class="soft">${s.paused ? t.paused : s.now || m.ahead ? wait : t.notStarted}</p>${now}${alert}${pay}<button class="plain" data-do="leave">${t.leave}</button>`
+  else if (status === 'called') sheet = `<p class="say">${t.turn}</p>${pay}`
   else if (status === 'skipped') sheet = `<p class="say">${t.missed}</p><p class="soft">${t.missedHow}</p>${now}`
-  else sheet = `<p class="say">${status === 'done' ? t.done : t.left}</p><button class="main" data-do="again">${t.again}</button>`
+  else sheet = `<p class="say">${status === 'done' ? t.done : t.left}</p>${status === 'done' ? pay : ''}<button class="main" data-do="again">${t.again}</button>`
   return `<div class="phone ${status === 'called' ? 'go' : ''}" lang="${lang}"><div class="sky">${head}${live || status === 'skipped' ? token : `<div class="token"><p>${t.now}</p>${flaps(s.now, prev?.now)}</div>`}${live ? path(pos, prev?.pos ?? pos, status === 'called' ? 0 : ahead) : ''}</div>
     <div class="sheet" aria-live="polite">${sheet}<p role="alert"></p></div></div>`
 }
